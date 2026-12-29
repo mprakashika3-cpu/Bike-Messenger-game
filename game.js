@@ -4,6 +4,7 @@
 
   const levelEl = document.getElementById("levelValue");
   const missionEl = document.getElementById("missionValue");
+  const bagEl = document.getElementById("bagValue");
   const deliveriesEl = document.getElementById("deliveriesValue");
   const healthEl = document.getElementById("healthValue");
   const scoreEl = document.getElementById("scoreValue");
@@ -72,6 +73,7 @@
     health: 100,
     invulnTimer: 0,
     carrying: 0,
+    maxCapacity: 2,
   };
 
   const BUILDING_COLORS = [
@@ -568,11 +570,15 @@
       p.pulse += dt * 5;
 
       if (rectsOverlap(player.x, player.y, player.width, player.height, p.x, p.y, p.w, p.h)) {
-        player.carrying += 1;
-        state.score += 100;
-        spawnCollectEffect(p.x, p.y, "PICKED UP +100");
-        playPickupSound();
-        packages.splice(i, 1);
+        if (player.carrying >= player.maxCapacity) {
+          spawnCollectEffect(p.x, p.y, "BAG FULL!");
+        } else {
+          player.carrying += 1;
+          state.score += 100;
+          spawnCollectEffect(p.x, p.y, "PICKED UP +100");
+          playPickupSound();
+          packages.splice(i, 1);
+        }
         continue;
       }
 
@@ -728,6 +734,7 @@
 
     levelEl.textContent = String(state.level);
     missionEl.textContent = `${state.mission.delivered}/${state.mission.target} → ${state.mission.destination}`;
+    bagEl.textContent = `${player.carrying}/${player.maxCapacity}`;
     deliveriesEl.textContent = String(state.deliveries);
     healthEl.textContent = String(player.health);
     scoreEl.textContent = String(state.score);
