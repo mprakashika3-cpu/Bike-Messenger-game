@@ -89,6 +89,9 @@
 
   window.addEventListener("keydown", (e) => {
     const key = e.key.toLowerCase();
+    if (["arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(key)) {
+      e.preventDefault();
+    }
     keys.add(key);
     if (key === "r") resetGame();
   });
@@ -140,6 +143,18 @@
     const baseY = canvas.height - 95;
     player.vy += ((baseY + targetVy - player.y) * 6 - player.vy) * Math.min(1, dt * 10);
     player.y += player.vy * dt;
+
+    // Clamp player vertically within playable road area
+    const minY = 70;
+    const maxY = canvas.height - 45;
+    if (player.y < minY) {
+      player.y = minY;
+      player.vy = 0;
+    }
+    if (player.y > maxY) {
+      player.y = maxY;
+      player.vy = 0;
+    }
 
     state.roadOffset = (state.roadOffset + player.speed * dt) % BLOCK_HEIGHT;
     state.score += Math.floor((player.speed * dt) / 10);
