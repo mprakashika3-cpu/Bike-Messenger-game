@@ -215,6 +215,7 @@
   const routes = [];
   const switches = [];
   const effects = [];
+  const particles = [];
   let audioCtx = null;
   let musicTimer = null;
   let musicStep = 0;
@@ -393,6 +394,23 @@
     effects.push({ x, y, text, life: 0.75, maxLife: 0.75 });
   }
 
+  function spawnParticles(x, y, color, count = 10) {
+    for (let i = 0; i < count && particles.length < 60; i++) {
+      const angle = (Math.PI * 2 * i) / count + Math.random() * 0.4;
+      const spd = 60 + Math.random() * 120;
+      particles.push({
+        x,
+        y,
+        vx: Math.cos(angle) * spd,
+        vy: Math.sin(angle) * spd,
+        size: 3 + Math.random() * 3,
+        color,
+        life: 0.45 + Math.random() * 0.25,
+        maxLife: 0.7,
+      });
+    }
+  }
+
   function assignMission(level) {
     state.mission.delivered = 0;
     state.mission.target = 2 + level;
@@ -426,6 +444,7 @@
     routes.length = 0;
     switches.length = 0;
     effects.length = 0;
+    particles.length = 0;
     player.x = canvas.width / 2;
     player.y = canvas.height - 95;
     player.vx = 0;
@@ -454,6 +473,7 @@
     state.flashTimer = 0.25;
     state.shakeTimer = 0.25;
     spawnCollectEffect(player.x, player.y - 20, "-50");
+    spawnParticles(player.x, player.y, "#ff4757", 12);
     playCollisionSound();
 
     if (player.health <= 0) {
@@ -643,6 +663,7 @@
           player.carrying += 1;
           state.score += 100;
           spawnCollectEffect(p.x, p.y, "PICKED UP +100");
+          spawnParticles(p.x, p.y, "#ffd32a", 10);
           playPickupSound();
           packages.splice(i, 1);
         }
@@ -672,6 +693,7 @@
         state.mission.delivered += 1;
         state.score += 300;
         spawnCollectEffect(d.x, d.y, "DELIVERED! +300");
+        spawnParticles(d.x, d.y, "#2ed573", 14);
         playDeliverySound();
 
         if (state.mission.delivered >= state.mission.target) {
@@ -767,6 +789,16 @@
       ef.life -= dt;
       if (ef.life <= 0) {
         effects.splice(i, 1);
+      }
+    }
+
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const pt = particles[i];
+      pt.x += pt.vx * dt;
+      pt.y += pt.vy * dt;
+      pt.life -= dt;
+      if (pt.life <= 0) {
+        particles.splice(i, 1);
       }
     }
 
@@ -1342,6 +1374,22 @@
     }
   }
 
+  function drawParticles() {
+    for (const pt of particles) {
+      const alpha = Math.max(0, pt.life / pt.maxLife);
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = pt.color;
+      ctx.strokeStyle = "#1e272e";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
   function drawEffects() {
     for (const ef of effects) {
       const alpha = Math.max(0, ef.life / ef.maxLife);
@@ -1424,6 +1472,7 @@
     drawBuildings();
     drawPlayer();
     drawEnvironmentEffect();
+    drawParticles();
     drawEffects();
     drawGuideBanner();
 
