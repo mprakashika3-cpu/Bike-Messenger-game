@@ -18,6 +18,7 @@
         <span>HEALTH: <strong id="healthValue">100</strong>%</span>
         <span>SCORE: <strong id="scoreValue">0</strong></span>
         <span>TIME: <strong id="timeValue">60</strong>s</span>
+        <button id="pauseBtn" class="mute-btn" type="button" aria-label="Pause Game">⏸ PAUSE</button>
         <button id="muteBtn" class="mute-btn" type="button" aria-label="Toggle Sound">🔊 ON</button>
       </div>
     </header>
@@ -63,7 +64,20 @@
           <h2 id="gameOverTitle" class="menu-title">GAME OVER</h2>
           <p id="gameOverStats" class="menu-objective"></p>
           <div class="menu-actions">
-            <button id="restartBtn" class="btn btn-primary" type="button">RESTART</button>
+            <button id="restartBtn" class="btn btn-primary" type="button">RESTART LEVEL</button>
+            <button id="gameOverMenuBtn" class="btn btn-secondary" type="button">MAIN MENU</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="pauseMenu" class="menu-overlay hidden">
+        <div class="menu-card">
+          <h2 class="menu-title">PAUSED</h2>
+          <p class="menu-objective">Take a breather or choose an option below.</p>
+          <div class="menu-actions">
+            <button id="continueBtn" class="btn btn-primary" type="button">CONTINUE</button>
+            <button id="pauseRestartBtn" class="btn btn-secondary" type="button">RESTART LEVEL</button>
+            <button id="pauseMenuBtn" class="btn btn-secondary" type="button">MAIN MENU</button>
           </div>
         </div>
       </div>
@@ -75,6 +89,7 @@
           <p id="victoryStats" class="menu-objective"></p>
           <div class="menu-actions">
             <button id="playAgainBtn" class="btn btn-primary" type="button">PLAY AGAIN</button>
+            <button id="victoryMenuBtn" class="btn btn-secondary" type="button">MAIN MENU</button>
           </div>
         </div>
       </div>

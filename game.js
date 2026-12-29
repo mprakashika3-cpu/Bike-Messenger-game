@@ -21,9 +21,16 @@
   const gameOverTitleEl = document.getElementById("gameOverTitle");
   const gameOverStatsEl = document.getElementById("gameOverStats");
   const restartBtn = document.getElementById("restartBtn");
+  const gameOverMenuBtn = document.getElementById("gameOverMenuBtn");
+  const pauseBtn = document.getElementById("pauseBtn");
+  const pauseMenuEl = document.getElementById("pauseMenu");
+  const continueBtn = document.getElementById("continueBtn");
+  const pauseRestartBtn = document.getElementById("pauseRestartBtn");
+  const pauseMenuBtn = document.getElementById("pauseMenuBtn");
   const victoryMenuEl = document.getElementById("victoryMenu");
   const victoryStatsEl = document.getElementById("victoryStats");
   const playAgainBtn = document.getElementById("playAgainBtn");
+  const victoryMenuBtn = document.getElementById("victoryMenuBtn");
   const muteBtn = document.getElementById("muteBtn");
 
   const ROAD_LEFT = 190;
@@ -433,16 +440,10 @@
     gameOverMenuEl.classList.remove("hidden");
   }
 
-  function resetGame() {
+  function resetLevel(level) {
     state.running = true;
-    state.score = 0;
-    state.deliveries = 0;
     state.collisions = 0;
-    state.level = 1;
-    assignMission(1);
-    levelCompleteMenuEl.classList.add("hidden");
-    gameOverMenuEl.classList.add("hidden");
-    victoryMenuEl.classList.add("hidden");
+    state.level = level;
     state.timeLeft = 60;
     state.roadOffset = 0;
     state.trafficTimer = 0;
@@ -471,6 +472,28 @@
     player.health = 100;
     player.invulnTimer = 0;
     player.carrying = 0;
+    assignMission(level);
+    levelCompleteMenuEl.classList.add("hidden");
+    gameOverMenuEl.classList.add("hidden");
+    pauseMenuEl.classList.add("hidden");
+    victoryMenuEl.classList.add("hidden");
+  }
+
+  function resetGame() {
+    state.score = 0;
+    state.deliveries = 0;
+    resetLevel(1);
+  }
+
+  function goToMainMenu() {
+    playButtonSound();
+    state.started = false;
+    state.running = false;
+    levelCompleteMenuEl.classList.add("hidden");
+    gameOverMenuEl.classList.add("hidden");
+    pauseMenuEl.classList.add("hidden");
+    victoryMenuEl.classList.add("hidden");
+    startMenuEl.classList.remove("hidden");
   }
 
   function rectsOverlap(ax, ay, aw, ah, bx, by, bw, bh) {
@@ -522,13 +545,37 @@
 
   restartBtn.addEventListener("click", () => {
     playButtonSound();
-    resetGame();
+    resetLevel(state.level);
   });
+
+  gameOverMenuBtn.addEventListener("click", goToMainMenu);
+
+  pauseBtn.addEventListener("click", () => {
+    if (!state.started || !state.running) return;
+    playButtonSound();
+    state.running = false;
+    pauseMenuEl.classList.remove("hidden");
+  });
+
+  continueBtn.addEventListener("click", () => {
+    playButtonSound();
+    pauseMenuEl.classList.add("hidden");
+    state.running = true;
+  });
+
+  pauseRestartBtn.addEventListener("click", () => {
+    playButtonSound();
+    resetLevel(state.level);
+  });
+
+  pauseMenuBtn.addEventListener("click", goToMainMenu);
 
   playAgainBtn.addEventListener("click", () => {
     playButtonSound();
     resetGame();
   });
+
+  victoryMenuBtn.addEventListener("click", goToMainMenu);
 
   playBtn.addEventListener("click", startGame);
   instructionsBtn.addEventListener("click", () => {
