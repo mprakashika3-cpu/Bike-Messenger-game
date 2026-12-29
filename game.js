@@ -274,6 +274,16 @@
         ctx.fillRect(x - 3, y, 6, 36);
       }
     }
+
+    // Periodic crosswalk stripes
+    const crosswalkStep = 360;
+    const crosswalkOffset = state.roadOffset % crosswalkStep;
+    ctx.fillStyle = "rgba(241, 242, 246, 0.35)";
+    for (let y = -crosswalkStep + crosswalkOffset; y < canvas.height; y += crosswalkStep) {
+      for (let cx = ROAD_LEFT + 22; cx < ROAD_RIGHT - 22; cx += 34) {
+        ctx.fillRect(cx, y, 18, 28);
+      }
+    }
   }
 
   function drawBuilding(x, y, w, h, palette, hasAwning, isLeft) {
@@ -432,9 +442,27 @@
     ctx.fillText("Press R to start a new run", canvas.width / 2, canvas.height / 2 + 54);
   }
 
+  function drawSpeedLines() {
+    if (player.speed < 300) return;
+    const intensity = (player.speed - 300) / (player.maxSpeed - 300);
+    ctx.strokeStyle = `rgba(255, 255, 255, ${0.15 + intensity * 0.25})`;
+    ctx.lineWidth = 2;
+    const step = 90;
+    const offset = (state.roadOffset * 1.6) % step;
+    for (let y = -step + offset; y < canvas.height; y += step) {
+      ctx.beginPath();
+      ctx.moveTo(ROAD_LEFT + 14, y);
+      ctx.lineTo(ROAD_LEFT + 14, y + 26);
+      ctx.moveTo(ROAD_RIGHT - 14, y + 40);
+      ctx.lineTo(ROAD_RIGHT - 14, y + 66);
+      ctx.stroke();
+    }
+  }
+
   function render() {
     drawBackgroundAndSidewalks();
     drawRoad();
+    drawSpeedLines();
     drawBuildings();
     drawPlayer();
     drawOverlay();
