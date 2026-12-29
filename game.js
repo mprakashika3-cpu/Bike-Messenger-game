@@ -45,6 +45,8 @@
     obstacleTimer: 0,
     packageTimer: 0,
     destinationTimer: 0,
+    routeTimer: 0,
+    boostTimer: 0,
     flashTimer: 0,
     shakeTimer: 0,
     lastTimestamp: 0,
@@ -197,6 +199,7 @@
 
   const packages = [];
   const destinations = [];
+  const routes = [];
   const effects = [];
   let audioCtx = null;
 
@@ -264,6 +267,33 @@
     });
   }
 
+  function spawnRouteChoice() {
+    const laneCount = 4;
+    const laneWidth = ROAD_WIDTH / laneCount;
+    const fastLane = Math.floor(Math.random() * laneCount);
+    const slowLane = (fastLane + 1 + Math.floor(Math.random() * 2)) % laneCount;
+
+    routes.push({
+      lane: fastLane,
+      x: ROAD_LEFT + fastLane * laneWidth + laneWidth / 2,
+      y: -50,
+      w: laneWidth - 16,
+      h: 44,
+      kind: "fast",
+      triggered: false,
+    });
+
+    routes.push({
+      lane: slowLane,
+      x: ROAD_LEFT + slowLane * laneWidth + laneWidth / 2,
+      y: -50,
+      w: laneWidth - 16,
+      h: 44,
+      kind: "slow",
+      triggered: false,
+    });
+  }
+
   function spawnCollectEffect(x, y, text = "+150") {
     effects.push({ x, y, text, life: 0.75, maxLife: 0.75 });
   }
@@ -287,12 +317,15 @@
     state.obstacleTimer = 0;
     state.packageTimer = 0;
     state.destinationTimer = 0;
+    state.routeTimer = 0;
+    state.boostTimer = 0;
     state.flashTimer = 0;
     state.shakeTimer = 0;
     traffic.length = 0;
     obstacles.length = 0;
     packages.length = 0;
     destinations.length = 0;
+    routes.length = 0;
     effects.length = 0;
     player.x = canvas.width / 2;
     player.y = canvas.height - 95;
@@ -391,11 +424,11 @@
       player.speed = Math.max(player.minSpeed, player.speed - 380 * dt);
       targetVy = 35;
     } else {
-      const cruise = 240;
+      const cruise = state.boostTimer > 0 ? 380 : 240;
       if (player.speed > cruise) {
         player.speed = Math.max(cruise, player.speed - 90 * dt);
       } else if (player.speed < cruise) {
-        player.speed = Math.min(cruise, player.speed + 90 * dt);
+        player.speed = Math.min(cruise, player.speed + 140 * dt);
       }
     }
 
@@ -506,6 +539,40 @@
 
       if (d.y > canvas.height + 100) {
         destinations.splice(i, 1);
+      }
+    }
+
+    // Spawn & scroll route choices
+    state.routeTimer += dt;
+    if (state.routeTimer >= 4.5) {
+      state.routeTimer = 0;
+      spawnRouteChoice();
+    }
+
+    if (state.boostTimer > 0) {
+      state.boostTimer = Math.max(0, state.boostTimer - dt);
+    }
+
+    for (let i = routes.length - 1; i >= 0; i--) {
+      const r = routes[i];
+      r.y += player.speed * dt;
+
+      if (!r.triggered && rectsOverlap(player.x, player.y, player.width, player.height, r.x, r.y, r.w, r.h)) {
+        r.triggered = true;
+        if (r.kind === "fast") {
+          state.boostTimer = 2.5;
+          player.speed = Math.min(player.maxSpeed, player.speed + 120);
+          state.score += 75;
+          spawnCollectEffect(r.x, r.y, "EXPRESS +75");
+          playPickupSound();
+        } else {
+          player.speed = Math.max(player.minSpeed, player.speed - 70);
+          spawnCollectEffect(r.x, r.y, "SLOW ROUTE");
+        }
+      }
+
+      if (r.y > canvas.height + 80) {
+        routes.splice(i, 1);
       }
     }
 
@@ -979,6 +1046,27 @@
     }
   }
 
+  function drawRoutes() {
+    for (const r of routes) {
+      ctx.save();
+      ctx.translate(r.x, r.y);
+
+      const isFast = r.kind === "fast";
+      ctx.fillStyle = isFast ? "rgba(46, 213, 115, 0.32)" : "rgba(255, 165, 2, 0.28)";
+      ctx.strokeStyle = isFast ? "#2ed573" : "#ffa502";
+      ctx.lineWidth = 2.5;
+      ctx.fillRect(-r.w / 2, -r.h / 2, r.w, r.h);
+      ctx.strokeRect(-r.w / 2, -r.h / 2, r.w, r.h);
+
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "bold 11px system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(isFast ? "EXPRESS ▲▲" : "SLOW ZONE", 0, 4);
+
+      ctx.restore();
+    }
+  }
+
   function drawDestinations() {
     for (const d of destinations) {
       ctx.save();
@@ -1027,6 +1115,7 @@
 
     drawBackgroundAndSidewalks();
     drawRoad();
+    drawRoutes();
     drawDestinations();
     drawSpeedLines();
     drawObstacles();
