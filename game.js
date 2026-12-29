@@ -19,6 +19,7 @@
     timeLeft: 60,
     roadOffset: 0,
     trafficTimer: 0,
+    obstacleTimer: 0,
     lastTimestamp: 0,
   };
 
@@ -119,13 +120,60 @@
     }
   }
 
+  const obstacles = [];
+  const OBSTACLE_TYPES = [
+    { type: "cone", w: 24, h: 24 },
+    { type: "pothole", w: 38, h: 28 },
+    { type: "roadblock", w: 54, h: 24 },
+    { type: "parked", w: 38, h: 66 },
+  ];
+
+  function spawnObstacle() {
+    const laneCount = 4;
+    const laneWidth = ROAD_WIDTH / laneCount;
+    const candidateLanes = [0, 1, 2, 3].sort(() => Math.random() - 0.5);
+
+    for (const lane of candidateLanes) {
+      const spec = OBSTACLE_TYPES[Math.floor(Math.random() * OBSTACLE_TYPES.length)];
+      // Keep parked vehicles on outer lanes
+      if (spec.type === "parked" && lane !== 0 && lane !== 3) continue;
+
+      const laneX = ROAD_LEFT + lane * laneWidth + laneWidth / 2;
+
+      // Avoid overlapping traffic or other obstacles in the same lane
+      const laneBusy =
+        obstacles.some((o) => o.lane === lane && o.y < 150) ||
+        traffic.some((v) => v.lane === lane && v.y < 150);
+      if (laneBusy) continue;
+
+      // Ensure at least one lane remains completely open in this vertical band
+      const occupiedLanes = new Set([
+        ...obstacles.filter((o) => o.y < 160 && o.y > -160).map((o) => o.lane),
+        ...traffic.filter((v) => v.y < 160 && v.y > -160).map((v) => v.lane),
+      ]);
+      if (occupiedLanes.size >= 3) return;
+
+      obstacles.push({
+        lane,
+        x: laneX,
+        y: -spec.h - 20,
+        w: spec.w,
+        h: spec.h,
+        type: spec.type,
+      });
+      return;
+    }
+  }
+
   function resetGame() {
     state.running = true;
     state.score = 0;
     state.timeLeft = 60;
     state.roadOffset = 0;
     state.trafficTimer = 0;
+    state.obstacleTimer = 0;
     traffic.length = 0;
+    obstacles.length = 0;
     player.x = canvas.width / 2;
     player.y = canvas.height - 95;
     player.vx = 0;
@@ -219,6 +267,21 @@
       v.y += (player.speed - v.speed) * dt;
       if (v.y > canvas.height + 160 || v.y < -260) {
         traffic.splice(i, 1);
+      }
+    }
+
+    // Spawn & scroll stationary road obstacles
+    state.obstacleTimer += dt;
+    if (state.obstacleTimer >= 1.35) {
+      state.obstacleTimer = 0;
+      spawnObstacle();
+    }
+
+    for (let i = obstacles.length - 1; i >= 0; i--) {
+      const o = obstacles[i];
+      o.y += player.speed * dt;
+      if (o.y > canvas.height + 120) {
+        obstacles.splice(i, 1);
       }
     }
 
@@ -563,10 +626,60 @@
     }
   }
 
+  function drawObstacles() {
+    for (const o of obstacles) {
+      ctx.save();
+      ctx.translate(o.x, o.y);
+      ctx.strokeStyle = "#1e272e";
+      ctx.lineWidth = 2.5;
+
+      if (o.type === "cone") {
+        ctx.fillStyle = "#ff6b6b";
+        ctx.beginPath();
+        ctx.moveTo(0, -12);
+        ctx.lineTo(11, 10);
+        ctx.lineTo(-11, 10);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(-5, -2, 10, 4);
+      } else if (o.type === "pothole") {
+        ctx.fillStyle = "#1e272e";
+        ctx.beginPath();
+        ctx.ellipse(0, 0, o.w / 2, o.h / 2, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = "#57606f";
+        ctx.stroke();
+      } else if (o.type === "roadblock") {
+        ctx.fillStyle = "#ffd32a";
+        ctx.fillRect(-o.w / 2, -o.h / 2, o.w, o.h);
+        ctx.strokeRect(-o.w / 2, -o.h / 2, o.w, o.h);
+
+        ctx.fillStyle = "#1e272e";
+        for (let sx = -o.w / 2 + 6; sx < o.w / 2 - 6; sx += 16) {
+          ctx.fillRect(sx, -o.h / 2 + 2, 8, o.h - 4);
+        }
+      } else if (o.type === "parked") {
+        ctx.fillStyle = "#57606f";
+        ctx.fillRect(-o.w / 2, -o.h / 2, o.w, o.h);
+        ctx.strokeRect(-o.w / 2, -o.h / 2, o.w, o.h);
+
+        ctx.fillStyle = "#a4b0be";
+        ctx.fillRect(-o.w / 2 + 5, -o.h / 2 + 10, o.w - 10, 14);
+        ctx.strokeRect(-o.w / 2 + 5, -o.h / 2 + 10, o.w - 10, 14);
+      }
+
+      ctx.restore();
+    }
+  }
+
   function render() {
     drawBackgroundAndSidewalks();
     drawRoad();
     drawSpeedLines();
+    drawObstacles();
     drawTraffic();
     drawBuildings();
     drawPlayer();
