@@ -21,6 +21,9 @@
   const gameOverTitleEl = document.getElementById("gameOverTitle");
   const gameOverStatsEl = document.getElementById("gameOverStats");
   const restartBtn = document.getElementById("restartBtn");
+  const victoryMenuEl = document.getElementById("victoryMenu");
+  const victoryStatsEl = document.getElementById("victoryStats");
+  const playAgainBtn = document.getElementById("playAgainBtn");
   const muteBtn = document.getElementById("muteBtn");
 
   const ROAD_LEFT = 190;
@@ -439,6 +442,7 @@
     assignMission(1);
     levelCompleteMenuEl.classList.add("hidden");
     gameOverMenuEl.classList.add("hidden");
+    victoryMenuEl.classList.add("hidden");
     state.timeLeft = 60;
     state.roadOffset = 0;
     state.trafficTimer = 0;
@@ -517,6 +521,11 @@
   });
 
   restartBtn.addEventListener("click", () => {
+    playButtonSound();
+    resetGame();
+  });
+
+  playAgainBtn.addEventListener("click", () => {
     playButtonSound();
     resetGame();
   });
@@ -718,10 +727,16 @@
           state.running = false;
           playWinSound();
           const accuracy = Math.max(0, Math.round(100 - state.collisions * 12));
-          levelCompleteTitleEl.textContent = `LEVEL ${state.level} COMPLETE!`;
-          levelCompleteStatsEl.textContent = `Final Score: ${state.score}  |  Delivery Accuracy: ${accuracy}%`;
-          nextLevelBtn.textContent = `PROCEED TO LEVEL ${state.level + 1}`;
-          levelCompleteMenuEl.classList.remove("hidden");
+
+          if (state.level >= 2) {
+            victoryStatsEl.textContent = `Total Score: ${state.score}  |  Accuracy: ${accuracy}%  |  Levels: 2/2  |  Deliveries: ${state.deliveries}`;
+            victoryMenuEl.classList.remove("hidden");
+          } else {
+            levelCompleteTitleEl.textContent = `LEVEL ${state.level} COMPLETE!`;
+            levelCompleteStatsEl.textContent = `Final Score: ${state.score}  |  Delivery Accuracy: ${accuracy}%`;
+            nextLevelBtn.textContent = `PROCEED TO LEVEL ${state.level + 1}`;
+            levelCompleteMenuEl.classList.remove("hidden");
+          }
         }
       }
 
