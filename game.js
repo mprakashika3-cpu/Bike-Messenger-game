@@ -645,7 +645,10 @@
           state.boostTimer = 2.5;
           player.speed = Math.min(player.maxSpeed, player.speed + 120);
           state.score += 75;
-          spawnCollectEffect(r.x, r.y, "EXPRESS +75");
+          if (state.level >= 2) {
+            state.timeLeft = Math.min(99, state.timeLeft + 2);
+          }
+          spawnCollectEffect(r.x, r.y, state.level >= 2 ? "EXPRESS +75 +2s" : "EXPRESS +75");
           playPickupSound();
         } else {
           player.speed = Math.max(player.minSpeed, player.speed - 70);
@@ -676,7 +679,8 @@
         s.active = true;
         state.score += 100;
         state.boostTimer = 2.0;
-        spawnCollectEffect(s.x, s.y, "ROUTE OPEN! +100");
+        state.timeLeft = Math.min(99, state.timeLeft + 3);
+        spawnCollectEffect(s.x, s.y, "ALT PATH +100 +3s");
         playPickupSound();
       }
 
