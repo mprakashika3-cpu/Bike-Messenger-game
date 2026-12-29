@@ -12,6 +12,10 @@
   const playBtn = document.getElementById("playBtn");
   const instructionsBtn = document.getElementById("instructionsBtn");
   const instructionsPanel = document.getElementById("instructionsPanel");
+  const levelCompleteMenuEl = document.getElementById("levelCompleteMenu");
+  const levelCompleteTitleEl = document.getElementById("levelCompleteTitle");
+  const levelCompleteStatsEl = document.getElementById("levelCompleteStats");
+  const nextLevelBtn = document.getElementById("nextLevelBtn");
 
   const ROAD_LEFT = 190;
   const ROAD_RIGHT = canvas.width - 190;
@@ -33,6 +37,7 @@
     running: false,
     score: 0,
     deliveries: 0,
+    collisions: 0,
     level: 1,
     mission: {
       delivered: 0,
@@ -313,8 +318,10 @@
     state.running = true;
     state.score = 0;
     state.deliveries = 0;
+    state.collisions = 0;
     state.level = 1;
     assignMission(1);
+    levelCompleteMenuEl.classList.add("hidden");
     state.timeLeft = 60;
     state.roadOffset = 0;
     state.trafficTimer = 0;
@@ -351,6 +358,7 @@
 
   function applyCollisionDamage(amount) {
     if (player.invulnTimer > 0) return;
+    state.collisions += 1;
     player.health = Math.max(0, player.health - amount);
     state.score = Math.max(0, state.score - 50);
     player.invulnTimer = 1.2;
@@ -370,8 +378,18 @@
   function startGame() {
     state.started = true;
     startMenuEl.classList.add("hidden");
+    levelCompleteMenuEl.classList.add("hidden");
     resetGame();
   }
+
+  nextLevelBtn.addEventListener("click", () => {
+    state.level += 1;
+    state.collisions = 0;
+    state.timeLeft = Math.min(99, state.timeLeft + 20);
+    assignMission(state.level);
+    levelCompleteMenuEl.classList.add("hidden");
+    state.running = true;
+  });
 
   playBtn.addEventListener("click", startGame);
   instructionsBtn.addEventListener("click", () => {
@@ -559,11 +577,13 @@
         playPickupSound();
 
         if (state.mission.delivered >= state.mission.target) {
-          state.level += 1;
           state.score += 500;
-          state.timeLeft = Math.min(99, state.timeLeft + 15);
-          assignMission(state.level);
-          spawnCollectEffect(player.x, player.y - 30, `LEVEL ${state.level}! +500`);
+          state.running = false;
+          const accuracy = Math.max(0, Math.round(100 - state.collisions * 12));
+          levelCompleteTitleEl.textContent = `LEVEL ${state.level} COMPLETE!`;
+          levelCompleteStatsEl.textContent = `Final Score: ${state.score}  |  Delivery Accuracy: ${accuracy}%`;
+          nextLevelBtn.textContent = `PROCEED TO LEVEL ${state.level + 1}`;
+          levelCompleteMenuEl.classList.remove("hidden");
         }
       }
 
@@ -916,7 +936,7 @@
   }
 
   function drawOverlay() {
-    if (!state.started || state.running) return;
+    if (!state.started || state.running || !levelCompleteMenuEl.classList.contains("hidden")) return;
 
     ctx.fillStyle = "rgba(15, 23, 42, 0.78)";
     ctx.fillRect(0, 0, canvas.width, canvas.height);
