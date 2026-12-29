@@ -2,6 +2,7 @@
   const canvas = document.getElementById("gameCanvas");
   const ctx = canvas.getContext("2d");
 
+  const healthEl = document.getElementById("healthValue");
   const scoreEl = document.getElementById("scoreValue");
   const speedEl = document.getElementById("speedValue");
   const timeEl = document.getElementById("timeValue");
@@ -20,6 +21,8 @@
     roadOffset: 0,
     trafficTimer: 0,
     obstacleTimer: 0,
+    flashTimer: 0,
+    shakeTimer: 0,
     lastTimestamp: 0,
   };
 
@@ -34,6 +37,8 @@
     minSpeed: 110,
     maxSpeed: 540,
     tilt: 0,
+    health: 100,
+    invulnTimer: 0,
   };
 
   const BUILDING_COLORS = [
@@ -172,6 +177,8 @@
     state.roadOffset = 0;
     state.trafficTimer = 0;
     state.obstacleTimer = 0;
+    state.flashTimer = 0;
+    state.shakeTimer = 0;
     traffic.length = 0;
     obstacles.length = 0;
     player.x = canvas.width / 2;
@@ -180,6 +187,28 @@
     player.vy = 0;
     player.speed = 240;
     player.tilt = 0;
+    player.health = 100;
+    player.invulnTimer = 0;
+  }
+
+  function rectsOverlap(ax, ay, aw, ah, bx, by, bw, bh) {
+    return (
+      Math.abs(ax - bx) * 2 < aw + bw &&
+      Math.abs(ay - by) * 2 < ah + bh
+    );
+  }
+
+  function applyCollisionDamage(amount) {
+    if (player.invulnTimer > 0) return;
+    player.health = Math.max(0, player.health - amount);
+    player.invulnTimer = 1.2;
+    player.speed = Math.max(player.minSpeed, player.speed * 0.65);
+    state.flashTimer = 0.25;
+    state.shakeTimer = 0.25;
+
+    if (player.health <= 0) {
+      state.running = false;
+    }
   }
 
   window.addEventListener("keydown", (e) => {
@@ -289,6 +318,34 @@
       state.running = false;
     }
 
+    // Cooldowns & collision detection
+    if (player.invulnTimer > 0) player.invulnTimer = Math.max(0, player.invulnTimer - dt);
+    if (state.flashTimer > 0) state.flashTimer = Math.max(0, state.flashTimer - dt);
+    if (state.shakeTimer > 0) state.shakeTimer = Math.max(0, state.shakeTimer - dt);
+
+    if (player.invulnTimer <= 0) {
+      const pw = player.width - 8;
+      const ph = player.height - 10;
+
+      for (const v of traffic) {
+        if (rectsOverlap(player.x, player.y, pw, ph, v.x, v.y, v.w - 6, v.h - 6)) {
+          applyCollisionDamage(25);
+          break;
+        }
+      }
+
+      if (player.invulnTimer <= 0) {
+        for (const o of obstacles) {
+          if (rectsOverlap(player.x, player.y, pw, ph, o.x, o.y, o.w - 6, o.h - 6)) {
+            const dmg = o.type === "cone" || o.type === "pothole" ? 15 : 25;
+            applyCollisionDamage(dmg);
+            break;
+          }
+        }
+      }
+    }
+
+    healthEl.textContent = String(player.health);
     scoreEl.textContent = String(state.score);
     speedEl.textContent = String(Math.round(player.speed / 8));
     timeEl.textContent = String(Math.ceil(state.timeLeft));
@@ -468,6 +525,11 @@
   }
 
   function drawPlayer() {
+    // Blink during invulnerability frames
+    if (player.invulnTimer > 0 && Math.floor(player.invulnTimer * 16) % 2 === 0) {
+      return;
+    }
+
     ctx.save();
     ctx.translate(player.x, player.y);
     ctx.rotate(player.tilt);
@@ -553,10 +615,14 @@
     ctx.fillStyle = "rgba(15, 23, 42, 0.78)";
     ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-    ctx.fillStyle = "#ffd32a";
+    ctx.fillStyle = player.health <= 0 ? "#ff4757" : "#ffd32a";
     ctx.textAlign = "center";
     ctx.font = "bold 38px system-ui, sans-serif";
-    ctx.fillText("SHIFT COMPLETE!", canvas.width / 2, canvas.height / 2 - 20);
+    ctx.fillText(
+      player.health <= 0 ? "DELIVERY FAILED!" : "SHIFT COMPLETE!",
+      canvas.width / 2,
+      canvas.height / 2 - 20
+    );
 
     ctx.fillStyle = "#ffffff";
     ctx.font = "600 22px system-ui, sans-serif";
@@ -676,6 +742,12 @@
   }
 
   function render() {
+    ctx.save();
+    if (state.shakeTimer > 0) {
+      const mag = (state.shakeTimer / 0.25) * 6;
+      ctx.translate((Math.random() - 0.5) * mag * 2, (Math.random() - 0.5) * mag * 2);
+    }
+
     drawBackgroundAndSidewalks();
     drawRoad();
     drawSpeedLines();
@@ -683,6 +755,13 @@
     drawTraffic();
     drawBuildings();
     drawPlayer();
+
+    if (state.flashTimer > 0) {
+      ctx.fillStyle = `rgba(255, 71, 87, ${(state.flashTimer / 0.25) * 0.35})`;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+    }
+    ctx.restore();
+
     drawOverlay();
   }
 
