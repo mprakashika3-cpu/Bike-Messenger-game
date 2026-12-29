@@ -3,6 +3,7 @@
   const ctx = canvas.getContext("2d");
 
   const levelEl = document.getElementById("levelValue");
+  const missionEl = document.getElementById("missionValue");
   const deliveriesEl = document.getElementById("deliveriesValue");
   const healthEl = document.getElementById("healthValue");
   const scoreEl = document.getElementById("scoreValue");
@@ -19,12 +20,25 @@
 
   const keys = new Set();
 
+  const MISSION_DESTINATIONS = [
+    "Downtown Plaza",
+    "Harbor Pier",
+    "Tech District",
+    "Central Station",
+    "Market Square",
+  ];
+
   const state = {
     started: false,
     running: false,
     score: 0,
     deliveries: 0,
     level: 1,
+    mission: {
+      delivered: 0,
+      target: 3,
+      destination: MISSION_DESTINATIONS[0],
+    },
     timeLeft: 60,
     roadOffset: 0,
     trafficTimer: 0,
@@ -254,11 +268,19 @@
     effects.push({ x, y, text, life: 0.75, maxLife: 0.75 });
   }
 
+  function assignMission(level) {
+    state.mission.delivered = 0;
+    state.mission.target = 2 + level;
+    state.mission.destination =
+      MISSION_DESTINATIONS[(level - 1) % MISSION_DESTINATIONS.length];
+  }
+
   function resetGame() {
     state.running = true;
     state.score = 0;
     state.deliveries = 0;
     state.level = 1;
+    assignMission(1);
     state.timeLeft = 60;
     state.roadOffset = 0;
     state.trafficTimer = 0;
@@ -463,10 +485,18 @@
         d.delivered = true;
         player.carrying -= 1;
         state.deliveries += 1;
+        state.mission.delivered += 1;
         state.score += 300;
-        state.level = 1 + Math.floor(state.deliveries / 3);
         spawnCollectEffect(d.x, d.y, "DELIVERED! +300");
         playPickupSound();
+
+        if (state.mission.delivered >= state.mission.target) {
+          state.level += 1;
+          state.score += 500;
+          state.timeLeft = Math.min(99, state.timeLeft + 15);
+          assignMission(state.level);
+          spawnCollectEffect(player.x, player.y - 30, `LEVEL ${state.level}! +500`);
+        }
       }
 
       if (d.y > canvas.height + 100) {
@@ -515,6 +545,7 @@
     }
 
     levelEl.textContent = String(state.level);
+    missionEl.textContent = `${state.mission.delivered}/${state.mission.target} → ${state.mission.destination}`;
     deliveriesEl.textContent = String(state.deliveries);
     healthEl.textContent = String(player.health);
     scoreEl.textContent = String(state.score);
