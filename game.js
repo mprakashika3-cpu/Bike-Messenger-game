@@ -23,9 +23,11 @@
 
   const player = {
     x: canvas.width / 2,
-    y: canvas.height - 105,
-    width: 30,
-    height: 56,
+    y: canvas.height - 95,
+    width: 34,
+    height: 62,
+    vx: 0,
+    vy: 0,
     speed: 240,
     minSpeed: 110,
     maxSpeed: 540,
@@ -78,7 +80,9 @@
     state.timeLeft = 60;
     state.roadOffset = 0;
     player.x = canvas.width / 2;
-    player.y = canvas.height - 105;
+    player.y = canvas.height - 95;
+    player.vx = 0;
+    player.vy = 0;
     player.speed = 240;
     player.tilt = 0;
   }
@@ -96,22 +100,34 @@
   function update(dt) {
     if (!state.running) return;
 
-    const steerSpeed = 300;
+    // Smooth horizontal steering with acceleration & damping
     let moveX = 0;
     if (keys.has("arrowleft") || keys.has("a")) moveX -= 1;
     if (keys.has("arrowright") || keys.has("d")) moveX += 1;
 
-    player.x += moveX * steerSpeed * dt;
-    player.tilt += (moveX * 0.14 - player.tilt) * Math.min(1, dt * 12);
+    const targetVx = moveX * 320;
+    player.vx += (targetVx - player.vx) * Math.min(1, dt * 14);
+    player.x += player.vx * dt;
+    player.tilt += ((player.vx / 320) * 0.16 - player.tilt) * Math.min(1, dt * 12);
 
     const halfW = player.width / 2 + 10;
-    if (player.x < ROAD_LEFT + halfW) player.x = ROAD_LEFT + halfW;
-    if (player.x > ROAD_RIGHT - halfW) player.x = ROAD_RIGHT - halfW;
+    if (player.x < ROAD_LEFT + halfW) {
+      player.x = ROAD_LEFT + halfW;
+      player.vx = 0;
+    }
+    if (player.x > ROAD_RIGHT - halfW) {
+      player.x = ROAD_RIGHT - halfW;
+      player.vx = 0;
+    }
 
+    // Smooth acceleration, braking & slight forward/backlean
+    let targetVy = 0;
     if (keys.has("arrowup") || keys.has("w")) {
       player.speed = Math.min(player.maxSpeed, player.speed + 260 * dt);
+      targetVy = -45;
     } else if (keys.has("arrowdown") || keys.has("s") || keys.has(" ")) {
       player.speed = Math.max(player.minSpeed, player.speed - 380 * dt);
+      targetVy = 35;
     } else {
       const cruise = 240;
       if (player.speed > cruise) {
@@ -120,6 +136,10 @@
         player.speed = Math.min(cruise, player.speed + 90 * dt);
       }
     }
+
+    const baseY = canvas.height - 95;
+    player.vy += ((baseY + targetVy - player.y) * 6 - player.vy) * Math.min(1, dt * 10);
+    player.y += player.vy * dt;
 
     state.roadOffset = (state.roadOffset + player.speed * dt) % BLOCK_HEIGHT;
     state.score += Math.floor((player.speed * dt) / 10);
@@ -302,46 +322,76 @@
     ctx.translate(player.x, player.y);
     ctx.rotate(player.tilt);
 
-    // Bike shadow
-    ctx.fillStyle = "rgba(15, 23, 42, 0.35)";
+    // Subtle visibility glow + drop shadow on asphalt
+    ctx.fillStyle = "rgba(0, 210, 211, 0.18)";
     ctx.beginPath();
-    ctx.ellipse(4, 4, 14, 28, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, 0, 24, 38, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = "rgba(15, 23, 42, 0.45)";
+    ctx.beginPath();
+    ctx.ellipse(5, 6, 15, 30, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Headlight beam
+    const beamGrad = ctx.createLinearGradient(0, -28, 0, -78);
+    beamGrad.addColorStop(0, "rgba(255, 243, 176, 0.45)");
+    beamGrad.addColorStop(1, "rgba(255, 243, 176, 0)");
+    ctx.fillStyle = beamGrad;
+    ctx.beginPath();
+    ctx.moveTo(-6, -28);
+    ctx.lineTo(6, -28);
+    ctx.lineTo(22, -78);
+    ctx.lineTo(-22, -78);
+    ctx.closePath();
     ctx.fill();
 
     ctx.strokeStyle = "#1e272e";
     ctx.lineWidth = 2.5;
 
-    // Rear & front wheels
+    // Rear & front tires
     ctx.fillStyle = "#1e272e";
-    ctx.fillRect(-5, -28, 10, 15);
-    ctx.fillRect(-5, 13, 10, 15);
+    ctx.fillRect(-6, -30, 12, 16);
+    ctx.fillRect(-6, 14, 12, 16);
 
-    // Bike frame
+    // Delivery motorcycle body
     ctx.fillStyle = "#00d2d3";
-    ctx.fillRect(-5, -18, 10, 36);
-    ctx.strokeRect(-5, -18, 10, 36);
+    ctx.fillRect(-7, -20, 14, 38);
+    ctx.strokeRect(-7, -20, 14, 38);
+
+    // Front fairing & headlight
+    ctx.fillStyle = "#ffd32a";
+    ctx.fillRect(-5, -24, 10, 8);
+    ctx.strokeRect(-5, -24, 10, 8);
 
     // Handlebars
     ctx.fillStyle = "#f1f2f6";
-    ctx.fillRect(-15, -15, 30, 5);
-    ctx.strokeRect(-15, -15, 30, 5);
+    ctx.fillRect(-16, -15, 32, 5);
+    ctx.strokeRect(-16, -15, 32, 5);
 
-    // Messenger backpack
+    // Insulated delivery box on rear rack
+    ctx.fillStyle = "#ff6b6b";
+    ctx.fillRect(-11, 2, 22, 18);
+    ctx.strokeRect(-11, 2, 22, 18);
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(-5, 7, 10, 6);
+
+    // Rider jacket & shoulders
     ctx.fillStyle = "#ff9f43";
-    ctx.fillRect(-10, -2, 20, 16);
-    ctx.strokeRect(-10, -2, 20, 16);
+    ctx.fillRect(-11, -10, 22, 12);
+    ctx.strokeRect(-11, -10, 22, 12);
 
     // Rider helmet
-    ctx.fillStyle = "#ff4757";
+    ctx.fillStyle = "#ffffff";
     ctx.beginPath();
-    ctx.arc(0, -6, 8, 0, Math.PI * 2);
+    ctx.arc(0, -8, 8.5, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
 
     // Helmet visor
-    ctx.fillStyle = "#ffffff";
+    ctx.fillStyle = "#1e272e";
     ctx.beginPath();
-    ctx.arc(-2, -9, 3, 0, Math.PI * 2);
+    ctx.arc(0, -11, 5.5, Math.PI, 0);
     ctx.fill();
 
     ctx.restore();
