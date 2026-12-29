@@ -138,15 +138,19 @@
       const color = spec.colors[Math.floor(Math.random() * spec.colors.length)];
       const speed = spec.minSpd + Math.random() * (spec.maxSpd - spec.minSpd);
 
+      const canChangeLane = spec.type === "car" || spec.type === "taxi";
       traffic.push({
         lane,
         x: laneX,
-        y: -spec.h - 20,
+        targetX: laneX,
         w: spec.w,
         h: spec.h,
         type: spec.type,
         color,
         speed,
+        canChangeLane,
+        laneTimer: 1.4 + Math.random() * 1.6,
+        signalDir: 0,
       });
       return;
     }
@@ -452,16 +456,41 @@
     state.score += Math.floor((player.speed * dt) / 10);
     state.timeLeft = Math.max(0, state.timeLeft - dt);
 
-    // Spawn & move traffic smoothly
+    // Spawn & move traffic smoothly (pressure scales with level)
+    const trafficInterval = Math.max(0.45, 0.9 - (state.level - 1) * 0.08);
     state.trafficTimer += dt;
-    if (state.trafficTimer >= 0.85) {
+    if (state.trafficTimer >= trafficInterval) {
       state.trafficTimer = 0;
       spawnTraffic();
     }
 
+    const laneWidth = ROAD_WIDTH / 4;
     for (let i = traffic.length - 1; i >= 0; i--) {
       const v = traffic[i];
       v.y += (player.speed - v.speed) * dt;
+
+      if (v.canChangeLane && v.y > 40 && v.y < canvas.height - 140) {
+        v.laneTimer -= dt;
+        if (v.laneTimer <= 0.4 && v.signalDir === 0) {
+          const dir = Math.random() < 0.5 ? -1 : 1;
+          const nextLane = v.lane + dir;
+          if (nextLane >= 0 && nextLane < 4) {
+            const clear = !traffic.some(
+              (other) => other !== v && other.lane === nextLane && Math.abs(other.y - v.y) < 110
+            );
+            if (clear) v.signalDir = dir;
+          }
+        }
+        if (v.laneTimer <= 0 && v.signalDir !== 0) {
+          v.lane += v.signalDir;
+          v.targetX = ROAD_LEFT + v.lane * laneWidth + laneWidth / 2;
+          v.signalDir = 0;
+          v.laneTimer = 2.2 + Math.random() * 1.5;
+        }
+      }
+
+      v.x += (v.targetX - v.x) * Math.min(1, dt * 6);
+
       if (v.y > canvas.height + 160 || v.y < -260) {
         traffic.splice(i, 1);
       }
@@ -963,6 +992,13 @@
       ctx.fillStyle = "#ff4757";
       ctx.fillRect(-v.w / 2 + 4, v.h / 2 - 5, 8, 4);
       ctx.fillRect(v.w / 2 - 12, v.h / 2 - 5, 8, 4);
+
+      // Turn signal indicator before lane change
+      if (v.signalDir !== 0 && Math.floor(performance.now() / 120) % 2 === 0) {
+        ctx.fillStyle = "#ffa502";
+        const sx = v.signalDir < 0 ? -v.w / 2 - 2 : v.w / 2 - 4;
+        ctx.fillRect(sx, v.h / 2 - 10, 6, 6);
+      }
 
       ctx.restore();
     }
