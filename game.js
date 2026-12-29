@@ -1207,7 +1207,16 @@
   }
 
   function drawOverlay() {
-    if (!state.started || state.running || !levelCompleteMenuEl.classList.contains("hidden")) return;
+    if (
+      !state.started ||
+      state.running ||
+      !levelCompleteMenuEl.classList.contains("hidden") ||
+      !pauseMenuEl.classList.contains("hidden") ||
+      !gameOverMenuEl.classList.contains("hidden") ||
+      !victoryMenuEl.classList.contains("hidden")
+    ) {
+      return;
+    }
 
     ctx.fillStyle = "rgba(15, 23, 42, 0.78)";
     ctx.fillRect(0, 0, canvas.width, canvas.height);
