@@ -385,7 +385,7 @@
   nextLevelBtn.addEventListener("click", () => {
     state.level += 1;
     state.collisions = 0;
-    state.timeLeft = Math.min(99, state.timeLeft + 20);
+    state.timeLeft = Math.min(99, state.timeLeft + (state.level >= 2 ? 15 : 20));
     assignMission(state.level);
     levelCompleteMenuEl.classList.add("hidden");
     state.running = true;
@@ -514,8 +514,8 @@
       }
     }
 
-    // Spawn & scroll stationary road obstacles (gentler in Level 1)
-    const obstacleInterval = state.level === 1 ? 2.2 : 1.35;
+    // Spawn & scroll stationary road obstacles (gentler in Level 1, denser in Level 2+)
+    const obstacleInterval = state.level === 1 ? 2.2 : Math.max(0.95, 1.35 - (state.level - 2) * 0.15);
     state.obstacleTimer += dt;
     if (state.obstacleTimer >= obstacleInterval) {
       state.obstacleTimer = 0;
@@ -592,9 +592,10 @@
       }
     }
 
-    // Spawn & scroll route choices
+    // Spawn & scroll route choices (more frequent in Level 2+)
+    const routeInterval = state.level >= 2 ? 3.2 : 4.5;
     state.routeTimer += dt;
-    if (state.routeTimer >= 4.5) {
+    if (state.routeTimer >= routeInterval) {
       state.routeTimer = 0;
       spawnRouteChoice();
     }
@@ -1163,6 +1164,27 @@
     }
   }
 
+  function drawEnvironmentEffect() {
+    if (state.level < 2) return;
+
+    // Night / dusk rush-hour tint
+    ctx.fillStyle = "rgba(15, 23, 42, 0.22)";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    // Subtle animated rain streaks
+    ctx.strokeStyle = "rgba(148, 163, 184, 0.28)";
+    ctx.lineWidth = 1.5;
+    const t = performance.now() * 0.35;
+    for (let i = 0; i < 28; i++) {
+      const rx = ((i * 97 + t * 0.4) % canvas.width);
+      const ry = ((i * 61 + t * 1.6) % canvas.height);
+      ctx.beginPath();
+      ctx.moveTo(rx, ry);
+      ctx.lineTo(rx - 4, ry + 14);
+      ctx.stroke();
+    }
+  }
+
   function drawGuideBanner() {
     if (!state.started || !state.running || state.level !== 1) return;
 
@@ -1206,6 +1228,7 @@
     drawTraffic();
     drawBuildings();
     drawPlayer();
+    drawEnvironmentEffect();
     drawEffects();
     drawGuideBanner();
 
