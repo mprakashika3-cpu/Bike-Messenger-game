@@ -2,9 +2,10 @@
   const canvas = document.getElementById("gameCanvas");
   const ctx = canvas.getContext("2d");
 
+  const levelEl = document.getElementById("levelValue");
+  const deliveriesEl = document.getElementById("deliveriesValue");
   const healthEl = document.getElementById("healthValue");
   const scoreEl = document.getElementById("scoreValue");
-  const speedEl = document.getElementById("speedValue");
   const timeEl = document.getElementById("timeValue");
 
   const ROAD_LEFT = 190;
@@ -17,6 +18,8 @@
   const state = {
     running: true,
     score: 0,
+    deliveries: 0,
+    level: 1,
     timeLeft: 60,
     roadOffset: 0,
     trafficTimer: 0,
@@ -173,6 +176,8 @@
   function resetGame() {
     state.running = true;
     state.score = 0;
+    state.deliveries = 0;
+    state.level = 1;
     state.timeLeft = 60;
     state.roadOffset = 0;
     state.trafficTimer = 0;
@@ -282,6 +287,8 @@
 
     state.roadOffset = (state.roadOffset + player.speed * dt) % BLOCK_HEIGHT;
     state.score += Math.floor((player.speed * dt) / 10);
+    state.deliveries = Math.floor(state.score / 500);
+    state.level = 1 + Math.floor(state.deliveries / 3);
     state.timeLeft = Math.max(0, state.timeLeft - dt);
 
     // Spawn & move traffic smoothly
@@ -345,9 +352,10 @@
       }
     }
 
+    levelEl.textContent = String(state.level);
+    deliveriesEl.textContent = String(state.deliveries);
     healthEl.textContent = String(player.health);
     scoreEl.textContent = String(state.score);
-    speedEl.textContent = String(Math.round(player.speed / 8));
     timeEl.textContent = String(Math.ceil(state.timeLeft));
   }
 
