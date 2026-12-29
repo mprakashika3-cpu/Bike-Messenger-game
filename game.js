@@ -30,6 +30,7 @@
     trafficTimer: 0,
     obstacleTimer: 0,
     packageTimer: 0,
+    destinationTimer: 0,
     flashTimer: 0,
     shakeTimer: 0,
     lastTimestamp: 0,
@@ -48,6 +49,7 @@
     tilt: 0,
     health: 100,
     invulnTimer: 0,
+    carrying: 0,
   };
 
   const BUILDING_COLORS = [
@@ -180,6 +182,7 @@
   }
 
   const packages = [];
+  const destinations = [];
   const effects = [];
   let audioCtx = null;
 
@@ -235,8 +238,20 @@
     });
   }
 
-  function spawnCollectEffect(x, y) {
-    effects.push({ x, y, text: "+150", life: 0.75, maxLife: 0.75 });
+  function spawnDestination() {
+    const isLeft = Math.random() < 0.5;
+    const x = isLeft ? ROAD_LEFT + 34 : ROAD_RIGHT - 34;
+    destinations.push({
+      x,
+      y: -60,
+      w: 52,
+      h: 72,
+      delivered: false,
+    });
+  }
+
+  function spawnCollectEffect(x, y, text = "+150") {
+    effects.push({ x, y, text, life: 0.75, maxLife: 0.75 });
   }
 
   function resetGame() {
@@ -249,11 +264,13 @@
     state.trafficTimer = 0;
     state.obstacleTimer = 0;
     state.packageTimer = 0;
+    state.destinationTimer = 0;
     state.flashTimer = 0;
     state.shakeTimer = 0;
     traffic.length = 0;
     obstacles.length = 0;
     packages.length = 0;
+    destinations.length = 0;
     effects.length = 0;
     player.x = canvas.width / 2;
     player.y = canvas.height - 95;
@@ -263,6 +280,7 @@
     player.tilt = 0;
     player.health = 100;
     player.invulnTimer = 0;
+    player.carrying = 0;
   }
 
   function rectsOverlap(ax, ay, aw, ah, bx, by, bw, bh) {
@@ -417,10 +435,9 @@
       p.pulse += dt * 5;
 
       if (rectsOverlap(player.x, player.y, player.width, player.height, p.x, p.y, p.w, p.h)) {
-        state.deliveries += 1;
-        state.score += 150;
-        state.level = 1 + Math.floor(state.deliveries / 3);
-        spawnCollectEffect(p.x, p.y);
+        player.carrying += 1;
+        state.score += 100;
+        spawnCollectEffect(p.x, p.y, "PICKED UP +100");
         playPickupSound();
         packages.splice(i, 1);
         continue;
@@ -428,6 +445,32 @@
 
       if (p.y > canvas.height + 80) {
         packages.splice(i, 1);
+      }
+    }
+
+    // Spawn & scroll delivery destinations
+    state.destinationTimer += dt;
+    if (state.destinationTimer >= 3.2) {
+      state.destinationTimer = 0;
+      spawnDestination();
+    }
+
+    for (let i = destinations.length - 1; i >= 0; i--) {
+      const d = destinations[i];
+      d.y += player.speed * dt;
+
+      if (!d.delivered && player.carrying > 0 && rectsOverlap(player.x, player.y, player.width, player.height, d.x, d.y, d.w, d.h)) {
+        d.delivered = true;
+        player.carrying -= 1;
+        state.deliveries += 1;
+        state.score += 300;
+        state.level = 1 + Math.floor(state.deliveries / 3);
+        spawnCollectEffect(d.x, d.y, "DELIVERED! +300");
+        playPickupSound();
+      }
+
+      if (d.y > canvas.height + 100) {
+        destinations.splice(i, 1);
       }
     }
 
@@ -897,6 +940,29 @@
     }
   }
 
+  function drawDestinations() {
+    for (const d of destinations) {
+      ctx.save();
+      ctx.translate(d.x, d.y);
+
+      ctx.fillStyle = d.delivered
+        ? "rgba(46, 213, 115, 0.2)"
+        : "rgba(46, 213, 115, 0.35)";
+      ctx.strokeStyle = d.delivered ? "#7bed9f" : "#2ed573";
+      ctx.lineWidth = 3;
+      ctx.fillRect(-d.w / 2, -d.h / 2, d.w, d.h);
+      ctx.strokeRect(-d.w / 2, -d.h / 2, d.w, d.h);
+
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "bold 11px system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(d.delivered ? "DONE" : "DROP", 0, -4);
+      ctx.fillText(d.delivered ? "✓" : "ZONE", 0, 12);
+
+      ctx.restore();
+    }
+  }
+
   function drawEffects() {
     for (const ef of effects) {
       const alpha = Math.max(0, ef.life / ef.maxLife);
@@ -922,6 +988,7 @@
 
     drawBackgroundAndSidewalks();
     drawRoad();
+    drawDestinations();
     drawSpeedLines();
     drawObstacles();
     drawPackages();
