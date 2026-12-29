@@ -469,7 +469,7 @@
       const v = traffic[i];
       v.y += (player.speed - v.speed) * dt;
 
-      if (v.canChangeLane && v.y > 40 && v.y < canvas.height - 140) {
+      if (v.canChangeLane && state.level > 1 && v.y > 40 && v.y < canvas.height - 140) {
         v.laneTimer -= dt;
         if (v.laneTimer <= 0.4 && v.signalDir === 0) {
           const dir = Math.random() < 0.5 ? -1 : 1;
@@ -496,9 +496,10 @@
       }
     }
 
-    // Spawn & scroll stationary road obstacles
+    // Spawn & scroll stationary road obstacles (gentler in Level 1)
+    const obstacleInterval = state.level === 1 ? 2.2 : 1.35;
     state.obstacleTimer += dt;
-    if (state.obstacleTimer >= 1.35) {
+    if (state.obstacleTimer >= obstacleInterval) {
       state.obstacleTimer = 0;
       spawnObstacle();
     }
@@ -1142,6 +1143,32 @@
     }
   }
 
+  function drawGuideBanner() {
+    if (!state.started || !state.running || state.level !== 1) return;
+
+    let msg = "STEP 1: Steer with Arrow Keys / WASD & collect an orange PACKAGE";
+    if (player.carrying > 0) {
+      msg = "STEP 2: Ride into a green DROP ZONE on the road edge to deliver!";
+    } else if (state.mission.delivered > 0) {
+      msg = "NICE! Use green EXPRESS lanes for boosts & dodge traffic!";
+    }
+
+    ctx.save();
+    ctx.fillStyle = "rgba(15, 23, 42, 0.78)";
+    ctx.strokeStyle = "#38bdf8";
+    ctx.lineWidth = 2;
+    const bw = 560;
+    const bx = (canvas.width - bw) / 2;
+    ctx.fillRect(bx, 12, bw, 32);
+    ctx.strokeRect(bx, 12, bw, 32);
+
+    ctx.fillStyle = "#f8fafc";
+    ctx.font = "bold 13px system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(msg, canvas.width / 2, 33);
+    ctx.restore();
+  }
+
   function render() {
     ctx.save();
     if (state.shakeTimer > 0) {
@@ -1160,6 +1187,7 @@
     drawBuildings();
     drawPlayer();
     drawEffects();
+    drawGuideBanner();
 
     if (state.flashTimer > 0) {
       ctx.fillStyle = `rgba(255, 71, 87, ${(state.flashTimer / 0.25) * 0.35})`;
