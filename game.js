@@ -924,9 +924,22 @@
       return;
     }
 
+    const rideBob = Math.sin(performance.now() * 0.025) * (player.speed > 320 ? 1.6 : 0.8);
+
     ctx.save();
-    ctx.translate(player.x, player.y);
+    ctx.translate(player.x, player.y + rideBob);
     ctx.rotate(player.tilt);
+
+    // Exhaust puffs when riding fast or boosting
+    if (player.speed > 260) {
+      const puffAlpha = Math.min(0.45, (player.speed - 260) / 400);
+      ctx.fillStyle = state.boostTimer > 0 ? `rgba(46, 213, 115, ${puffAlpha})` : `rgba(226, 232, 240, ${puffAlpha})`;
+      const puffY = 32 + (Math.sin(performance.now() * 0.04) * 4);
+      ctx.beginPath();
+      ctx.arc(-4, puffY, 4, 0, Math.PI * 2);
+      ctx.arc(3, puffY + 6, 3, 0, Math.PI * 2);
+      ctx.fill();
+    }
 
     // Subtle visibility glow + drop shadow on asphalt
     ctx.fillStyle = "rgba(0, 210, 211, 0.18)";
@@ -981,6 +994,17 @@
     ctx.strokeRect(-11, 2, 22, 18);
     ctx.fillStyle = "#ffffff";
     ctx.fillRect(-5, 7, 10, 6);
+
+    // Visual carried packages indicator on rear rack
+    if (player.carrying > 0) {
+      ctx.fillStyle = "#ffd32a";
+      ctx.fillRect(-8, 4, 7, 7);
+      ctx.strokeRect(-8, 4, 7, 7);
+      if (player.carrying > 1) {
+        ctx.fillRect(1, 4, 7, 7);
+        ctx.strokeRect(1, 4, 7, 7);
+      }
+    }
 
     // Rider jacket & shoulders
     ctx.fillStyle = "#ff9f43";
