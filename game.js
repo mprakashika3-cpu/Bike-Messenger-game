@@ -18,6 +18,7 @@
     score: 0,
     timeLeft: 60,
     roadOffset: 0,
+    trafficTimer: 0,
     lastTimestamp: 0,
   };
 
@@ -74,11 +75,57 @@
 
   initCityBlocks();
 
+  const traffic = [];
+  const VEHICLE_TYPES = [
+    { type: "car", w: 36, h: 64, minSpd: 120, maxSpd: 190, colors: ["#ff4757", "#1e90ff", "#2ed573", "#a29bfe"] },
+    { type: "taxi", w: 36, h: 64, minSpd: 150, maxSpd: 210, colors: ["#ffd32a"] },
+    { type: "van", w: 40, h: 76, minSpd: 105, maxSpd: 160, colors: ["#dfe4ea", "#48dbfb"] },
+    { type: "bus", w: 44, h: 112, minSpd: 85, maxSpd: 130, colors: ["#ff9f43", "#ff6b6b"] },
+  ];
+
+  function spawnTraffic() {
+    const laneCount = 4;
+    const laneWidth = ROAD_WIDTH / laneCount;
+    const candidateLanes = [0, 1, 2, 3].sort(() => Math.random() - 0.5);
+
+    for (const lane of candidateLanes) {
+      const laneX = ROAD_LEFT + lane * laneWidth + laneWidth / 2;
+
+      // Ensure no vehicle is too close in this lane
+      const laneBlocked = traffic.some((v) => v.lane === lane && v.y < 140);
+      if (laneBlocked) continue;
+
+      // Ensure we never block all 4 lanes in the same vertical band
+      const nearbyLanes = new Set(
+        traffic.filter((v) => v.y < 160 && v.y > -160).map((v) => v.lane)
+      );
+      if (nearbyLanes.size >= 3) return;
+
+      const spec = VEHICLE_TYPES[Math.floor(Math.random() * VEHICLE_TYPES.length)];
+      const color = spec.colors[Math.floor(Math.random() * spec.colors.length)];
+      const speed = spec.minSpd + Math.random() * (spec.maxSpd - spec.minSpd);
+
+      traffic.push({
+        lane,
+        x: laneX,
+        y: -spec.h - 20,
+        w: spec.w,
+        h: spec.h,
+        type: spec.type,
+        color,
+        speed,
+      });
+      return;
+    }
+  }
+
   function resetGame() {
     state.running = true;
     state.score = 0;
     state.timeLeft = 60;
     state.roadOffset = 0;
+    state.trafficTimer = 0;
+    traffic.length = 0;
     player.x = canvas.width / 2;
     player.y = canvas.height - 95;
     player.vx = 0;
@@ -159,6 +206,21 @@
     state.roadOffset = (state.roadOffset + player.speed * dt) % BLOCK_HEIGHT;
     state.score += Math.floor((player.speed * dt) / 10);
     state.timeLeft = Math.max(0, state.timeLeft - dt);
+
+    // Spawn & move traffic smoothly
+    state.trafficTimer += dt;
+    if (state.trafficTimer >= 0.85) {
+      state.trafficTimer = 0;
+      spawnTraffic();
+    }
+
+    for (let i = traffic.length - 1; i >= 0; i--) {
+      const v = traffic[i];
+      v.y += (player.speed - v.speed) * dt;
+      if (v.y > canvas.height + 160 || v.y < -260) {
+        traffic.splice(i, 1);
+      }
+    }
 
     if (state.timeLeft <= 0) {
       state.running = false;
@@ -459,10 +521,53 @@
     }
   }
 
+  function drawTraffic() {
+    for (const v of traffic) {
+      ctx.save();
+      ctx.translate(v.x, v.y);
+
+      // Shadow
+      ctx.fillStyle = "rgba(15, 23, 42, 0.35)";
+      ctx.fillRect(-v.w / 2 + 4, -v.h / 2 + 5, v.w, v.h);
+
+      // Vehicle body
+      ctx.fillStyle = v.color;
+      ctx.strokeStyle = "#1e272e";
+      ctx.lineWidth = 2.5;
+      ctx.fillRect(-v.w / 2, -v.h / 2, v.w, v.h);
+      ctx.strokeRect(-v.w / 2, -v.h / 2, v.w, v.h);
+
+      // Windshield
+      ctx.fillStyle = "#dff9fb";
+      ctx.fillRect(-v.w / 2 + 5, -v.h / 2 + 10, v.w - 10, 14);
+      ctx.strokeRect(-v.w / 2 + 5, -v.h / 2 + 10, v.w - 10, 14);
+
+      if (v.type === "taxi") {
+        ctx.fillStyle = "#1e272e";
+        ctx.fillRect(-8, -4, 16, 8);
+      } else if (v.type === "bus") {
+        // Bus roof vents
+        ctx.fillStyle = "#f1f2f6";
+        ctx.fillRect(-10, -14, 20, 14);
+        ctx.strokeRect(-10, -14, 20, 14);
+        ctx.fillRect(-10, 16, 20, 14);
+        ctx.strokeRect(-10, 16, 20, 14);
+      }
+
+      // Tail lights
+      ctx.fillStyle = "#ff4757";
+      ctx.fillRect(-v.w / 2 + 4, v.h / 2 - 5, 8, 4);
+      ctx.fillRect(v.w / 2 - 12, v.h / 2 - 5, 8, 4);
+
+      ctx.restore();
+    }
+  }
+
   function render() {
     drawBackgroundAndSidewalks();
     drawRoad();
     drawSpeedLines();
+    drawTraffic();
     drawBuildings();
     drawPlayer();
     drawOverlay();
