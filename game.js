@@ -29,6 +29,7 @@
     roadOffset: 0,
     trafficTimer: 0,
     obstacleTimer: 0,
+    packageTimer: 0,
     flashTimer: 0,
     shakeTimer: 0,
     lastTimestamp: 0,
@@ -178,6 +179,66 @@
     }
   }
 
+  const packages = [];
+  const effects = [];
+  let audioCtx = null;
+
+  function playPickupSound() {
+    try {
+      if (!audioCtx) {
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        if (!AudioContext) return;
+        audioCtx = new AudioContext();
+      }
+      if (audioCtx.state === "suspended") {
+        audioCtx.resume();
+      }
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(523.25, now); // C5
+      osc.frequency.setValueAtTime(659.25, now + 0.07); // E5
+      osc.frequency.setValueAtTime(783.99, now + 0.14); // G5
+
+      gain.gain.setValueAtTime(0.16, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + 0.29);
+    } catch {
+      // Ignore audio errors if blocked by browser policy
+    }
+  }
+
+  function spawnPackage() {
+    const laneCount = 4;
+    const laneWidth = ROAD_WIDTH / laneCount;
+    const lane = Math.floor(Math.random() * laneCount);
+    const laneX = ROAD_LEFT + lane * laneWidth + laneWidth / 2;
+
+    const busy =
+      obstacles.some((o) => o.lane === lane && o.y < 140) ||
+      traffic.some((v) => v.lane === lane && v.y < 140) ||
+      packages.some((p) => p.lane === lane && p.y < 140);
+    if (busy) return;
+
+    packages.push({
+      lane,
+      x: laneX,
+      y: -30,
+      w: 28,
+      h: 28,
+      pulse: Math.random() * Math.PI * 2,
+    });
+  }
+
+  function spawnCollectEffect(x, y) {
+    effects.push({ x, y, text: "+150", life: 0.75, maxLife: 0.75 });
+  }
+
   function resetGame() {
     state.running = true;
     state.score = 0;
@@ -187,10 +248,13 @@
     state.roadOffset = 0;
     state.trafficTimer = 0;
     state.obstacleTimer = 0;
+    state.packageTimer = 0;
     state.flashTimer = 0;
     state.shakeTimer = 0;
     traffic.length = 0;
     obstacles.length = 0;
+    packages.length = 0;
+    effects.length = 0;
     player.x = canvas.width / 2;
     player.y = canvas.height - 95;
     player.vx = 0;
@@ -308,8 +372,6 @@
 
     state.roadOffset = (state.roadOffset + player.speed * dt) % BLOCK_HEIGHT;
     state.score += Math.floor((player.speed * dt) / 10);
-    state.deliveries = Math.floor(state.score / 500);
-    state.level = 1 + Math.floor(state.deliveries / 3);
     state.timeLeft = Math.max(0, state.timeLeft - dt);
 
     // Spawn & move traffic smoothly
@@ -339,6 +401,42 @@
       o.y += player.speed * dt;
       if (o.y > canvas.height + 120) {
         obstacles.splice(i, 1);
+      }
+    }
+
+    // Spawn & scroll collectible delivery packages
+    state.packageTimer += dt;
+    if (state.packageTimer >= 1.8) {
+      state.packageTimer = 0;
+      spawnPackage();
+    }
+
+    for (let i = packages.length - 1; i >= 0; i--) {
+      const p = packages[i];
+      p.y += player.speed * dt;
+      p.pulse += dt * 5;
+
+      if (rectsOverlap(player.x, player.y, player.width, player.height, p.x, p.y, p.w, p.h)) {
+        state.deliveries += 1;
+        state.score += 150;
+        state.level = 1 + Math.floor(state.deliveries / 3);
+        spawnCollectEffect(p.x, p.y);
+        playPickupSound();
+        packages.splice(i, 1);
+        continue;
+      }
+
+      if (p.y > canvas.height + 80) {
+        packages.splice(i, 1);
+      }
+    }
+
+    for (let i = effects.length - 1; i >= 0; i--) {
+      const ef = effects[i];
+      ef.y -= 55 * dt;
+      ef.life -= dt;
+      if (ef.life <= 0) {
+        effects.splice(i, 1);
       }
     }
 
@@ -770,6 +868,51 @@
     }
   }
 
+  function drawPackages() {
+    for (const p of packages) {
+      const scale = 1 + Math.sin(p.pulse) * 0.08;
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.scale(scale, scale);
+
+      // Glow ring
+      ctx.fillStyle = "rgba(255, 211, 42, 0.28)";
+      ctx.beginPath();
+      ctx.arc(0, 0, 20, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Package box
+      ctx.fillStyle = "#ff9f43";
+      ctx.strokeStyle = "#1e272e";
+      ctx.lineWidth = 2.5;
+      ctx.fillRect(-13, -13, 26, 26);
+      ctx.strokeRect(-13, -13, 26, 26);
+
+      // Tape stripe
+      ctx.fillStyle = "#ffd32a";
+      ctx.fillRect(-4, -13, 8, 26);
+      ctx.strokeRect(-4, -13, 8, 26);
+
+      ctx.restore();
+    }
+  }
+
+  function drawEffects() {
+    for (const ef of effects) {
+      const alpha = Math.max(0, ef.life / ef.maxLife);
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.font = "bold 20px system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.strokeStyle = "#1e272e";
+      ctx.lineWidth = 4;
+      ctx.strokeText(ef.text, ef.x, ef.y);
+      ctx.fillStyle = "#2ed573";
+      ctx.fillText(ef.text, ef.x, ef.y);
+      ctx.restore();
+    }
+  }
+
   function render() {
     ctx.save();
     if (state.shakeTimer > 0) {
@@ -781,9 +924,11 @@
     drawRoad();
     drawSpeedLines();
     drawObstacles();
+    drawPackages();
     drawTraffic();
     drawBuildings();
     drawPlayer();
+    drawEffects();
 
     if (state.flashTimer > 0) {
       ctx.fillStyle = `rgba(255, 71, 87, ${(state.flashTimer / 0.25) * 0.35})`;
