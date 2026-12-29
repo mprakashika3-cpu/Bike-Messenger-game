@@ -17,6 +17,10 @@
   const levelCompleteTitleEl = document.getElementById("levelCompleteTitle");
   const levelCompleteStatsEl = document.getElementById("levelCompleteStats");
   const nextLevelBtn = document.getElementById("nextLevelBtn");
+  const gameOverMenuEl = document.getElementById("gameOverMenu");
+  const gameOverTitleEl = document.getElementById("gameOverTitle");
+  const gameOverStatsEl = document.getElementById("gameOverStats");
+  const restartBtn = document.getElementById("restartBtn");
   const muteBtn = document.getElementById("muteBtn");
 
   const ROAD_LEFT = 190;
@@ -418,6 +422,14 @@
       MISSION_DESTINATIONS[(level - 1) % MISSION_DESTINATIONS.length];
   }
 
+  function triggerGameOver(reason) {
+    state.running = false;
+    playLoseSound();
+    gameOverTitleEl.textContent = reason;
+    gameOverStatsEl.textContent = `Final Score: ${state.score}  |  Completed Deliveries: ${state.deliveries}`;
+    gameOverMenuEl.classList.remove("hidden");
+  }
+
   function resetGame() {
     state.running = true;
     state.score = 0;
@@ -426,6 +438,7 @@
     state.level = 1;
     assignMission(1);
     levelCompleteMenuEl.classList.add("hidden");
+    gameOverMenuEl.classList.add("hidden");
     state.timeLeft = 60;
     state.roadOffset = 0;
     state.trafficTimer = 0;
@@ -480,8 +493,7 @@
       if (player.carrying > 0) {
         state.score = Math.max(0, state.score - player.carrying * 100);
       }
-      state.running = false;
-      playLoseSound();
+      triggerGameOver("DELIVERY FAILED!");
     }
   }
 
@@ -502,6 +514,11 @@
     assignMission(state.level);
     levelCompleteMenuEl.classList.add("hidden");
     state.running = true;
+  });
+
+  restartBtn.addEventListener("click", () => {
+    playButtonSound();
+    resetGame();
   });
 
   playBtn.addEventListener("click", startGame);
@@ -806,8 +823,7 @@
       if (player.carrying > 0) {
         state.score = Math.max(0, state.score - player.carrying * 100);
       }
-      state.running = false;
-      playLoseSound();
+      triggerGameOver("TIME'S UP!");
     }
 
     // Cooldowns & collision detection
