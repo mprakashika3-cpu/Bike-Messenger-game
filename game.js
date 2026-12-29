@@ -7,6 +7,10 @@
   const healthEl = document.getElementById("healthValue");
   const scoreEl = document.getElementById("scoreValue");
   const timeEl = document.getElementById("timeValue");
+  const startMenuEl = document.getElementById("startMenu");
+  const playBtn = document.getElementById("playBtn");
+  const instructionsBtn = document.getElementById("instructionsBtn");
+  const instructionsPanel = document.getElementById("instructionsPanel");
 
   const ROAD_LEFT = 190;
   const ROAD_RIGHT = canvas.width - 190;
@@ -16,7 +20,8 @@
   const keys = new Set();
 
   const state = {
-    running: true,
+    started: false,
+    running: false,
     score: 0,
     deliveries: 0,
     level: 1,
@@ -216,13 +221,24 @@
     }
   }
 
+  function startGame() {
+    state.started = true;
+    startMenuEl.classList.add("hidden");
+    resetGame();
+  }
+
+  playBtn.addEventListener("click", startGame);
+  instructionsBtn.addEventListener("click", () => {
+    instructionsPanel.classList.toggle("hidden");
+  });
+
   window.addEventListener("keydown", (e) => {
     const key = e.key.toLowerCase();
     if (["arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(key)) {
       e.preventDefault();
     }
     keys.add(key);
-    if (key === "r") resetGame();
+    if (key === "r" && state.started) resetGame();
   });
 
   window.addEventListener("keyup", (e) => {
@@ -230,6 +246,11 @@
   });
 
   function update(dt) {
+    if (!state.started) {
+      // Animate city road background behind the start menu
+      state.roadOffset = (state.roadOffset + 160 * dt) % BLOCK_HEIGHT;
+      return;
+    }
     if (!state.running) return;
 
     // Smooth horizontal steering with acceleration & damping
@@ -618,7 +639,7 @@
   }
 
   function drawOverlay() {
-    if (state.running) return;
+    if (!state.started || state.running) return;
 
     ctx.fillStyle = "rgba(15, 23, 42, 0.78)";
     ctx.fillRect(0, 0, canvas.width, canvas.height);

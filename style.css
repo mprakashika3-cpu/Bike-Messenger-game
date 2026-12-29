@@ -55,6 +55,7 @@ body {
 }
 
 .canvas-wrapper {
+  position: relative;
   width: 100%;
   max-width: 900px;
   aspect-ratio: 900 / 540;
@@ -63,6 +64,103 @@ body {
   border: 2px solid #334155;
   box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
   background: #111827;
+}
+
+.menu-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(15, 23, 42, 0.62);
+  backdrop-filter: blur(3px);
+  padding: 20px;
+}
+
+.menu-overlay.hidden,
+.hidden {
+  display: none;
+}
+
+.menu-card {
+  width: 100%;
+  max-width: 460px;
+  background: rgba(30, 41, 59, 0.94);
+  border: 3px solid #ffd32a;
+  border-radius: 16px;
+  padding: 28px 24px;
+  text-align: center;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.5);
+}
+
+.menu-title {
+  font-size: 36px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  color: #ffd32a;
+  text-shadow: 0 3px 0 #1e272e;
+  margin-bottom: 10px;
+}
+
+.menu-objective {
+  font-size: 14px;
+  line-height: 1.5;
+  color: #e2e8f0;
+  margin-bottom: 20px;
+}
+
+.menu-actions {
+  display: flex;
+  gap: 12px;
+  justify-content: center;
+}
+
+.btn {
+  cursor: pointer;
+  border: 2px solid #1e272e;
+  border-radius: 10px;
+  padding: 11px 24px;
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  transition: transform 0.12s ease, filter 0.12s ease;
+}
+
+.btn:hover {
+  transform: translateY(-2px);
+  filter: brightness(1.06);
+}
+
+.btn:active {
+  transform: translateY(0);
+}
+
+.btn-primary {
+  background: #2ed573;
+  color: #0f172a;
+}
+
+.btn-secondary {
+  background: #38bdf8;
+  color: #0f172a;
+}
+
+.instructions-panel {
+  margin-top: 16px;
+  padding: 12px 14px;
+  background: #0f172a;
+  border: 1px solid #334155;
+  border-radius: 10px;
+  text-align: left;
+  font-size: 13px;
+  color: #cbd5e1;
+}
+
+.instructions-panel ul {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
 }
 
 #gameCanvas {

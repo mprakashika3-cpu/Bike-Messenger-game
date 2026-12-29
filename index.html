@@ -21,6 +21,29 @@
 
     <div class="canvas-wrapper">
       <canvas id="gameCanvas" width="900" height="540" aria-label="Bike Messenger Racing Game"></canvas>
+
+      <div id="startMenu" class="menu-overlay">
+        <div class="menu-card">
+          <h1 class="menu-title">BIKE MESSENGER</h1>
+          <p class="menu-objective">
+            Weave through busy city traffic, dodge road obstacles, and complete as many deliveries as possible before time runs out!
+          </p>
+
+          <div class="menu-actions">
+            <button id="playBtn" class="btn btn-primary" type="button">PLAY</button>
+            <button id="instructionsBtn" class="btn btn-secondary" type="button">INSTRUCTIONS</button>
+          </div>
+
+          <div id="instructionsPanel" class="instructions-panel hidden">
+            <ul>
+              <li><strong>Steer &amp; Speed:</strong> <kbd>Arrow Keys</kbd> or <kbd>WASD</kbd></li>
+              <li><strong>Brake:</strong> <kbd>Space</kbd></li>
+              <li><strong>Restart:</strong> <kbd>R</kbd></li>
+              <li><strong>Tip:</strong> Avoid cars, buses, cones, potholes, and roadblocks to protect your health!</li>
+            </ul>
+          </div>
+        </div>
+      </div>
     </div>
 
     <footer class="controls-hint">
