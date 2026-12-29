@@ -51,6 +51,7 @@
     packageTimer: 0,
     destinationTimer: 0,
     routeTimer: 0,
+    switchTimer: 0,
     boostTimer: 0,
     flashTimer: 0,
     shakeTimer: 0,
@@ -209,6 +210,7 @@
   const packages = [];
   const destinations = [];
   const routes = [];
+  const switches = [];
   const effects = [];
   let audioCtx = null;
 
@@ -303,6 +305,27 @@
     });
   }
 
+  function spawnRoadSwitch() {
+    const laneCount = 4;
+    const laneWidth = ROAD_WIDTH / laneCount;
+    const switchLane = Math.floor(Math.random() * laneCount);
+    const barrierLane = (switchLane + 1) % laneCount;
+
+    switches.push({
+      lane: switchLane,
+      x: ROAD_LEFT + switchLane * laneWidth + laneWidth / 2,
+      y: -40,
+      w: 36,
+      h: 36,
+      barrierLane,
+      barrierX: ROAD_LEFT + barrierLane * laneWidth + laneWidth / 2,
+      barrierY: -150,
+      barrierW: laneWidth - 14,
+      barrierH: 22,
+      active: false,
+    });
+  }
+
   function spawnCollectEffect(x, y, text = "+150") {
     effects.push({ x, y, text, life: 0.75, maxLife: 0.75 });
   }
@@ -329,6 +352,7 @@
     state.packageTimer = 0;
     state.destinationTimer = 0;
     state.routeTimer = 0;
+    state.switchTimer = 0;
     state.boostTimer = 0;
     state.flashTimer = 0;
     state.shakeTimer = 0;
@@ -337,6 +361,7 @@
     packages.length = 0;
     destinations.length = 0;
     routes.length = 0;
+    switches.length = 0;
     effects.length = 0;
     player.x = canvas.width / 2;
     player.y = canvas.height - 95;
@@ -624,6 +649,37 @@
 
       if (r.y > canvas.height + 80) {
         routes.splice(i, 1);
+      }
+    }
+
+    // Level 2+ interactive road switches & movable barriers
+    if (state.level >= 2) {
+      state.switchTimer += dt;
+      if (state.switchTimer >= 5.0) {
+        state.switchTimer = 0;
+        spawnRoadSwitch();
+      }
+    }
+
+    for (let i = switches.length - 1; i >= 0; i--) {
+      const s = switches[i];
+      s.y += player.speed * dt;
+      s.barrierY += player.speed * dt;
+
+      if (!s.active && rectsOverlap(player.x, player.y, player.width, player.height, s.x, s.y, s.w, s.h)) {
+        s.active = true;
+        state.score += 100;
+        state.boostTimer = 2.0;
+        spawnCollectEffect(s.x, s.y, "ROUTE OPEN! +100");
+        playPickupSound();
+      }
+
+      if (!s.active && player.invulnTimer <= 0 && rectsOverlap(player.x, player.y, player.width - 8, player.height - 10, s.barrierX, s.barrierY, s.barrierW, s.barrierH)) {
+        applyCollisionDamage(20);
+      }
+
+      if (s.barrierY > canvas.height + 100) {
+        switches.splice(i, 1);
       }
     }
 
@@ -1125,6 +1181,40 @@
     }
   }
 
+  function drawSwitches() {
+    for (const s of switches) {
+      // Switch pad
+      ctx.save();
+      ctx.translate(s.x, s.y);
+      ctx.fillStyle = s.active ? "#2ed573" : "#00d2d3";
+      ctx.strokeStyle = "#1e272e";
+      ctx.lineWidth = 2.5;
+      ctx.fillRect(-s.w / 2, -s.h / 2, s.w, s.h);
+      ctx.strokeRect(-s.w / 2, -s.h / 2, s.w, s.h);
+
+      ctx.fillStyle = "#0f172a";
+      ctx.font = "bold 10px system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(s.active ? "OPEN" : "SWITCH", 0, 4);
+      ctx.restore();
+
+      // Paired movable barrier / traffic gate
+      ctx.save();
+      ctx.translate(s.barrierX, s.barrierY);
+      ctx.fillStyle = s.active ? "rgba(46, 213, 115, 0.22)" : "#ff4757";
+      ctx.strokeStyle = s.active ? "#2ed573" : "#1e272e";
+      ctx.lineWidth = 2.5;
+      ctx.fillRect(-s.barrierW / 2, -s.barrierH / 2, s.barrierW, s.barrierH);
+      ctx.strokeRect(-s.barrierW / 2, -s.barrierH / 2, s.barrierW, s.barrierH);
+
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "bold 10px system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(s.active ? "ALT PATH" : "GATE CLOSED", 0, 4);
+      ctx.restore();
+    }
+  }
+
   function drawDestinations() {
     for (const d of destinations) {
       ctx.save();
@@ -1221,6 +1311,7 @@
     drawBackgroundAndSidewalks();
     drawRoad();
     drawRoutes();
+    drawSwitches();
     drawDestinations();
     drawSpeedLines();
     drawObstacles();
