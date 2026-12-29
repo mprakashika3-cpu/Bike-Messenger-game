@@ -17,6 +17,7 @@
   const levelCompleteTitleEl = document.getElementById("levelCompleteTitle");
   const levelCompleteStatsEl = document.getElementById("levelCompleteStats");
   const nextLevelBtn = document.getElementById("nextLevelBtn");
+  const muteBtn = document.getElementById("muteBtn");
 
   const ROAD_LEFT = 190;
   const ROAD_RIGHT = canvas.width - 190;
@@ -215,36 +216,96 @@
   const switches = [];
   const effects = [];
   let audioCtx = null;
+  let musicTimer = null;
+  let musicStep = 0;
+  const audioState = { muted: false };
 
-  function playPickupSound() {
+  function getAudioCtx() {
+    if (audioState.muted) return null;
     try {
       if (!audioCtx) {
         const AudioContext = window.AudioContext || window.webkitAudioContext;
-        if (!AudioContext) return;
+        if (!AudioContext) return null;
         audioCtx = new AudioContext();
       }
-      if (audioCtx.state === "suspended") {
-        audioCtx.resume();
-      }
-      const now = audioCtx.currentTime;
-      const osc = audioCtx.createOscillator();
-      const gain = audioCtx.createGain();
-      osc.type = "triangle";
-      osc.frequency.setValueAtTime(523.25, now); // C5
-      osc.frequency.setValueAtTime(659.25, now + 0.07); // E5
-      osc.frequency.setValueAtTime(783.99, now + 0.14); // G5
-
-      gain.gain.setValueAtTime(0.16, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
-
-      osc.connect(gain);
-      gain.connect(audioCtx.destination);
-      osc.start(now);
-      osc.stop(now + 0.29);
+      if (audioCtx.state === "suspended") audioCtx.resume();
+      return audioCtx;
     } catch {
-      // Ignore audio errors if blocked by browser policy
+      return null;
     }
   }
+
+  function playTone(freq, duration, type = "triangle", volume = 0.12, delay = 0) {
+    const ctxAudio = getAudioCtx();
+    if (!ctxAudio) return;
+    const now = ctxAudio.currentTime + delay;
+    const osc = ctxAudio.createOscillator();
+    const gain = ctxAudio.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, now);
+    gain.gain.setValueAtTime(volume, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+    osc.connect(gain);
+    gain.connect(ctxAudio.destination);
+    osc.start(now);
+    osc.stop(now + duration + 0.01);
+  }
+
+  function playButtonSound() {
+    playTone(660, 0.07, "sine", 0.1);
+  }
+
+  function playPickupSound() {
+    playTone(523.25, 0.09, "triangle", 0.14, 0);
+    playTone(659.25, 0.09, "triangle", 0.14, 0.07);
+    playTone(783.99, 0.14, "triangle", 0.14, 0.14);
+  }
+
+  function playDeliverySound() {
+    playTone(523.25, 0.08, "triangle", 0.14, 0);
+    playTone(659.25, 0.08, "triangle", 0.14, 0.07);
+    playTone(783.99, 0.08, "triangle", 0.14, 0.14);
+    playTone(1046.5, 0.22, "triangle", 0.16, 0.21);
+  }
+
+  function playCollisionSound() {
+    playTone(140, 0.18, "sawtooth", 0.16, 0);
+    playTone(95, 0.22, "sawtooth", 0.14, 0.06);
+  }
+
+  function playSwitchSound() {
+    playTone(440, 0.08, "square", 0.08, 0);
+    playTone(880, 0.12, "square", 0.08, 0.07);
+  }
+
+  function playWinSound() {
+    [523.25, 659.25, 783.99, 1046.5].forEach((f, idx) => {
+      playTone(f, 0.18, "triangle", 0.15, idx * 0.1);
+    });
+  }
+
+  function playLoseSound() {
+    [392, 349.23, 311.13, 261.63].forEach((f, idx) => {
+      playTone(f, 0.2, "sawtooth", 0.11, idx * 0.12);
+    });
+  }
+
+  function startMusic() {
+    if (musicTimer) return;
+    const bassNotes = [130.81, 130.81, 155.56, 174.61, 130.81, 130.81, 196.0, 174.61];
+    musicTimer = setInterval(() => {
+      if (!state.started || !state.running || audioState.muted) return;
+      const note = bassNotes[musicStep % bassNotes.length];
+      playTone(note, 0.18, "sine", 0.045, 0);
+      musicStep += 1;
+    }, 260);
+  }
+
+  muteBtn.addEventListener("click", () => {
+    audioState.muted = !audioState.muted;
+    muteBtn.textContent = audioState.muted ? "🔇 MUTED" : "🔊 ON";
+    if (!audioState.muted) playButtonSound();
+  });
 
   function spawnPackage() {
     const laneCount = 4;
@@ -393,16 +454,20 @@
     state.flashTimer = 0.25;
     state.shakeTimer = 0.25;
     spawnCollectEffect(player.x, player.y - 20, "-50");
+    playCollisionSound();
 
     if (player.health <= 0) {
       if (player.carrying > 0) {
         state.score = Math.max(0, state.score - player.carrying * 100);
       }
       state.running = false;
+      playLoseSound();
     }
   }
 
   function startGame() {
+    playButtonSound();
+    startMusic();
     state.started = true;
     startMenuEl.classList.add("hidden");
     levelCompleteMenuEl.classList.add("hidden");
@@ -410,6 +475,7 @@
   }
 
   nextLevelBtn.addEventListener("click", () => {
+    playButtonSound();
     state.level += 1;
     state.collisions = 0;
     state.timeLeft = Math.min(99, state.timeLeft + (state.level >= 2 ? 15 : 20));
@@ -420,6 +486,7 @@
 
   playBtn.addEventListener("click", startGame);
   instructionsBtn.addEventListener("click", () => {
+    playButtonSound();
     instructionsPanel.classList.toggle("hidden");
   });
 
@@ -605,11 +672,12 @@
         state.mission.delivered += 1;
         state.score += 300;
         spawnCollectEffect(d.x, d.y, "DELIVERED! +300");
-        playPickupSound();
+        playDeliverySound();
 
         if (state.mission.delivered >= state.mission.target) {
           state.score += 500;
           state.running = false;
+          playWinSound();
           const accuracy = Math.max(0, Math.round(100 - state.collisions * 12));
           levelCompleteTitleEl.textContent = `LEVEL ${state.level} COMPLETE!`;
           levelCompleteStatsEl.textContent = `Final Score: ${state.score}  |  Delivery Accuracy: ${accuracy}%`;
@@ -649,7 +717,7 @@
             state.timeLeft = Math.min(99, state.timeLeft + 2);
           }
           spawnCollectEffect(r.x, r.y, state.level >= 2 ? "EXPRESS +75 +2s" : "EXPRESS +75");
-          playPickupSound();
+          playSwitchSound();
         } else {
           player.speed = Math.max(player.minSpeed, player.speed - 70);
           spawnCollectEffect(r.x, r.y, "SLOW ROUTE");
@@ -681,7 +749,7 @@
         state.boostTimer = 2.0;
         state.timeLeft = Math.min(99, state.timeLeft + 3);
         spawnCollectEffect(s.x, s.y, "ALT PATH +100 +3s");
-        playPickupSound();
+        playSwitchSound();
       }
 
       if (!s.active && player.invulnTimer <= 0 && rectsOverlap(player.x, player.y, player.width - 8, player.height - 10, s.barrierX, s.barrierY, s.barrierW, s.barrierH)) {
@@ -707,6 +775,7 @@
         state.score = Math.max(0, state.score - player.carrying * 100);
       }
       state.running = false;
+      playLoseSound();
     }
 
     // Cooldowns & collision detection

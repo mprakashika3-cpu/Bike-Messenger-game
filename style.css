@@ -50,8 +50,24 @@ body {
 
 .stats {
   display: flex;
-  gap: 20px;
+  align-items: center;
+  gap: 16px;
   font-variant-numeric: tabular-nums;
+}
+
+.mute-btn {
+  cursor: pointer;
+  background: #0f172a;
+  color: #f8fafc;
+  border: 1px solid #475569;
+  border-radius: 6px;
+  padding: 4px 10px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.mute-btn:hover {
+  border-color: #38bdf8;
 }
 
 .canvas-wrapper {
