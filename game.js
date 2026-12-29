@@ -315,12 +315,17 @@
   function applyCollisionDamage(amount) {
     if (player.invulnTimer > 0) return;
     player.health = Math.max(0, player.health - amount);
+    state.score = Math.max(0, state.score - 50);
     player.invulnTimer = 1.2;
     player.speed = Math.max(player.minSpeed, player.speed * 0.65);
     state.flashTimer = 0.25;
     state.shakeTimer = 0.25;
+    spawnCollectEffect(player.x, player.y - 20, "-50");
 
     if (player.health <= 0) {
+      if (player.carrying > 0) {
+        state.score = Math.max(0, state.score - player.carrying * 100);
+      }
       state.running = false;
     }
   }
@@ -514,6 +519,9 @@
     }
 
     if (state.timeLeft <= 0) {
+      if (player.carrying > 0) {
+        state.score = Math.max(0, state.score - player.carrying * 100);
+      }
       state.running = false;
     }
 
